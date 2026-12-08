@@ -244,3 +244,88 @@ def test_consent_cookie_is_secure_on_https(make_app):
         cookie = r.headers["set-cookie"].lower()
         assert "secure" in cookie and "samesite=lax" in cookie
         assert re.search(r"max-age=\d+", cookie)
+
+
+# -- consent page CSP -------------------------------------------------------------------
+
+
+def _form_action(csp: str) -> list[str]:
+    directives = dict(d.strip().split(" ", 1) for d in csp.split(";") if d.strip())
+    return directives["form-action"].split()
+
+
+def test_consent_csp_allows_the_redirect_origin_and_google(client):
+    reg = register(client)
+    _, challenge = pkce()
+    r = client.get(authorize(client, reg, challenge).headers["location"])
+    csp = r.headers["content-security-policy"]
+    # Chrome checks form-action against the redirect after POST /consent: to the client on
+    # deny, to Google on approve.
+    assert _form_action(csp) == ["'self'", "https://claude.ai", "https://accounts.google.com"]
+    assert "default-src 'none'" in csp and "frame-ancestors 'none'" in csp and "base-uri 'none'" in csp
+
+
+def test_consent_csp_includes_the_google_callback_origin_when_it_differs(make_app):
+    app, _ = make_app(public_base_url="https://app.example.com", google_redirect_uri="https://login.example.com/cb")
+    with TestClient(app, base_url="https://app.example.com", follow_redirects=False) as c:
+        reg = register(c)
+        _, challenge = pkce()
+        r = c.get(authorize(c, reg, challenge).headers["location"])
+        assert _form_action(r.headers["content-security-policy"]) == [
+            "'self'",
+            "https://claude.ai",
+            "https://accounts.google.com",
+            "https://login.example.com",
+        ]
+
+
+def test_consent_csp_uses_only_the_origin_of_a_crafted_redirect_uri(make_app):
+    # Loopback redirect URIs are the only ones a client picks itself; the rest are an exact allowlist.
+    app, _ = make_app(allow_loopback_redirects=True)
+    with TestClient(app, base_url=BASE, follow_redirects=False) as c:
+        for crafted, origin in [
+            ("http://localhost:8765/cb;x?q=';script-src%20*;'", "http://localhost:8765"),
+            ("http://127.0.0.1:9/a'b\"c;d/'none'", "http://127.0.0.1:9"),
+            ("http://[::1]:8765/cb;script-src", "http://[::1]:8765"),
+        ]:
+            reg = register(c, redirect_uris=[crafted])
+            _, challenge = pkce()
+            location = authorize(c, reg, challenge, redirect_uri=reg["redirect_uris"][0]).headers["location"]
+            csp = c.get(location).headers["content-security-policy"]
+            assert _form_action(csp) == ["'self'", origin, "https://accounts.google.com"], crafted
+            assert "script-src" not in csp and "*" not in csp
+            assert csp.count(";") == 4
+
+
+def test_consent_csp_never_lists_an_unregistered_redirect_uri(client):
+    reg = register(client)
+    _, challenge = pkce()
+    r = authorize(client, reg, challenge, redirect_uri="https://evil.example/cb")
+    assert r.status_code == 400
+    assert "evil.example" not in r.headers.get("content-security-policy", "")
+
+
+def test_origin_rejects_values_unsafe_in_a_csp_source():
+    from mcp_oauth.flow import _origin
+
+    assert _origin("https://claude.ai/api/mcp/auth_callback") == "https://claude.ai"
+    assert _origin("https://Claude.AI:8443/x") == "https://claude.ai:8443"
+    assert _origin("http://127.0.0.1:33418/callback") == "http://127.0.0.1:33418"
+    assert _origin("http://[0:0::1]:5/cb") == "http://[::1]:5"
+    for bad in [
+        "javascript:alert(1)",
+        "data:text/html,x",
+        "cursor://anysphere.cursor-retrieval/oauth",
+        "https://exa mple.com/",
+        "https://a.com;script-src/",
+        "https://*.example.com/",
+        "https://[::1]:99999/",
+        "https:///nohost",
+        "",
+    ]:
+        assert _origin(bad) is None, bad
+
+
+def test_error_pages_keep_the_strict_csp(client):
+    r = client.get("/consent", params={"request": "a.b.c"})
+    assert _form_action(r.headers["content-security-policy"]) == ["'self'"]
