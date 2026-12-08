@@ -50,8 +50,7 @@ GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
 NO_STORE = {"Cache-Control": "no-store", "Pragma": "no-cache"}
 CSP_TEMPLATE = (
-    "default-src 'none'; style-src 'unsafe-inline'; form-action {form_action}; "
-    "frame-ancestors 'none'; base-uri 'none'"
+    "default-src 'none'; style-src 'unsafe-inline'; form-action {form_action}; frame-ancestors 'none'; base-uri 'none'"
 )
 PAGE_HEADERS = {
     **NO_STORE,
