@@ -18,7 +18,9 @@ from __future__ import annotations
 import hashlib
 import hmac
 import html
+import ipaddress
 import logging
+import re
 import secrets
 import time
 from typing import TYPE_CHECKING, Any
@@ -47,13 +49,48 @@ GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
 NO_STORE = {"Cache-Control": "no-store", "Pragma": "no-cache"}
+CSP_TEMPLATE = (
+    "default-src 'none'; style-src 'unsafe-inline'; form-action {form_action}; frame-ancestors 'none'; base-uri 'none'"
+)
 PAGE_HEADERS = {
     **NO_STORE,
     "X-Frame-Options": "DENY",
-    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; "
-    "frame-ancestors 'none'; base-uri 'none'",
+    "Content-Security-Policy": CSP_TEMPLATE.format(form_action="'self'"),
     "Referrer-Policy": "no-referrer",
 }
+_HOST_RE = re.compile(r"^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+
+
+def _origin(url: str) -> str | None:
+    """scheme://host[:port] of an http(s) URL, or None if it isn't one that is safe in a CSP source."""
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError:
+        return None
+    host = (parts.hostname or "").lower()
+    if parts.scheme not in ("https", "http"):
+        return None
+    if ":" in host:
+        try:
+            host = f"[{ipaddress.IPv6Address(host).compressed}]"
+        except ValueError:
+            return None
+    elif not _HOST_RE.match(host):
+        return None
+    return f"{parts.scheme}://{host}" + (f":{port}" if port is not None else "")
+
+
+def consent_csp(config: OAuthConfig, redirect_uri: str) -> str:
+    """The consent page's CSP. Chrome applies form-action to the redirects that follow a form
+    submit, so it allows where POST /consent can send the browser: the client's (already
+    validated) redirect_uri on deny, Google on approve, and the app's Google callback (Google
+    can bounce straight back there without showing a page)."""
+    sources = ["'self'"]
+    for origin in (_origin(redirect_uri), _origin(GOOGLE_AUTH_URL), _origin(config.google_redirect_uri or "")):
+        if origin and origin != config.public_base_url and origin not in sources:
+            sources.append(origin)
+    return CSP_TEMPLATE.format(form_action=" ".join(sources))
 
 
 # ---------------------------------------------------------------------------
@@ -197,6 +234,7 @@ class AuthFlow:
             "</form>"
         )
         response = _page(f"{cfg.app_name}: allow access", body)
+        response.headers["Content-Security-Policy"] = consent_csp(cfg, pending["redirect_uri"])
         response.set_cookie(
             BROWSER_COOKIE,
             browser,
