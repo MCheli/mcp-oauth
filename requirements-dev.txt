@@ -1,7 +1,7 @@
 # What mcp_oauth/ itself needs (an adopting app must already have these):
 mcp>=2.3,<3
 starlette
-sqlalchemy>=2
+sqlalchemy>=2.1.10
 pyjwt
 httpx
 
