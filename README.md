@@ -2,8 +2,8 @@
 
 One OAuth 2.1 authorization server for all of Mark's MCP connectors, so every app signs in the
 same way while keeping **its own allowlist and its own token store**. It is a self-contained
-package directory, `mcp_oauth/`, that each app **vendors** (copies into its source tree): app CI
-only has `GITHUB_TOKEN` and can't install from this private repo.
+package directory, `mcp_oauth/`, that each app **vendors** (copies into its source tree), so an
+app's build needs nothing outside its own repo. MIT licensed (`LICENSE`).
 
 Built on the official `mcp` Python SDK (2.3+): the SDK's `/authorize`, `/token`, `/register`,
 `/revoke` and metadata handlers run over this package's provider. Generalized from the Tasks
