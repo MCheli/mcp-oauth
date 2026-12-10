@@ -6,8 +6,8 @@ package directory, `mcp_oauth/`, that each app **vendors** (copies into its sour
 app's build needs nothing outside its own repo. MIT licensed (`LICENSE`).
 
 Built on the official `mcp` Python SDK (2.3+): the SDK's `/authorize`, `/token`, `/register`,
-`/revoke` and metadata handlers run over this package's provider. Generalized from the Tasks
-app's connector (`tasks/backend/app/mcp/oauth.py`) and closes the gaps listed in agent item #234.
+`/revoke` and metadata handlers run over this package's provider. Generalized from the
+[Tasks](https://github.com/MCheli/tasks) app's connector (`backend/app/mcp/oauth.py` there).
 
 ## How sign-in works
 
@@ -116,15 +116,15 @@ def list_notes() -> list[str]:
 
 1. **Vendor** from a release tag:
    ```sh
-   git -C ~/repos/mcp-oauth fetch --tags && git -C ~/repos/mcp-oauth checkout v0.1.0
-   ~/repos/mcp-oauth/vendor.sh ~/repos/knowledge/app/vendor     # → app/vendor/mcp_oauth/
+   git -C ~/repos/mcp-oauth fetch --tags && git -C ~/repos/mcp-oauth checkout v0.1.1
+   ~/repos/mcp-oauth/vendor.sh ~/repos/knowledge/backend/app/vendor   # → .../vendor/mcp_oauth/
    ```
    It writes `app/vendor/mcp_oauth/VENDORED` (version, tag, commit). Make sure
    `app/vendor/__init__.py` exists. Never edit the copy; change this repo and re-vendor.
 2. **Dependencies**: the app needs `mcp>=2.3,<3`, `starlette`, `sqlalchemy>=2`, `pyjwt`, `httpx`
    (plus a sync Postgres driver if on Postgres).
 3. **CI check**: add a step
-   `python app/vendor/mcp_oauth/check_vendored.py --version 0.1.0`
+   `python app/vendor/mcp_oauth/check_vendored.py --version 0.1.1`
    (stdlib only; fails on any edited, missing or extra file).
 4. **Wire it up**:
    ```python
@@ -199,3 +199,15 @@ merge, tag `v<version>` on main, then re-vendor into each app and bump its `--ve
 
 The manifest catches accidental edits in a vendored copy; it isn't tamper-proof (someone editing
 the copy could edit the manifest too). Compare `VENDORED`'s commit with this repo for that.
+
+## Related
+
+Vendored by these public apps (both on v0.1.1), and in standalone mode by two private
+connectors (iMessage and Mac mini session dispatch):
+
+- [knowledge](https://github.com/MCheli/knowledge): the Notes connector at
+  `knowledge.markcheli.com/mcp`.
+- [83rr-control](https://github.com/MCheli/83rr-control): the homelab control connector at
+  `control.markcheli.com/mcp`.
+
+Built by [Mark Cheli](https://markcheli.com).
