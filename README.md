@@ -187,13 +187,15 @@ def list_notes() -> list[str]:
 ## Working on this repo
 
 ```sh
-python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-.venv/bin/python -m pytest -q                      # SQLite; Postgres tests skip
-env MCP_OAUTH_TEST_POSTGRES_URL=postgresql+psycopg://user:pw@localhost:5432/db .venv/bin/python -m pytest -q
-.venv/bin/python -m ruff check . && .venv/bin/python -m ruff format --check .
+uv sync && uv run pytest -q                        # SQLite; Postgres tests skip
+env MCP_OAUTH_TEST_POSTGRES_URL=postgresql+psycopg://user:pw@localhost:5432/db uv run pytest -q
+uv run ruff check . && uv run ruff format --check .
 ```
 
-After changing anything in `mcp_oauth/`, run `python scripts/build_manifest.py` and commit
+Needs [uv](https://docs.astral.sh/uv/getting-started/installation/); it installs Python 3.13 (`.python-version`)
+and the locked dev dependencies (`pyproject.toml` + `uv.lock`) into `.venv`. CI runs the same steps on 3.11–3.13.
+
+After changing anything in `mcp_oauth/`, run `uv run scripts/build_manifest.py` and commit
 `MANIFEST.json` (CI checks it). **Release**: bump `mcp_oauth/VERSION`, rebuild the manifest,
 merge, tag `v<version>` on main, then re-vendor into each app and bump its `--version` check.
 

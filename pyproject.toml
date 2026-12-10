@@ -1,5 +1,34 @@
-# Tool configuration only. mcp_oauth/ is distributed by vendoring (vendor.sh), not as a package,
-# because app CI can't install from a private repo. Dependencies: requirements-dev.txt.
+# mcp_oauth/ is distributed by vendoring (vendor.sh), not as a package, because app CI can't
+# install from a private repo; the release version lives in mcp_oauth/VERSION. This file holds the
+# dev environment (uv sync) and tool configuration.
+
+[project]
+name = "mcp-oauth"
+version = "0.0.0" # not used: see mcp_oauth/VERSION
+requires-python = ">=3.11"
+# What mcp_oauth/ itself needs; an adopting app must already have these. Ranges state what the
+# module supports; uv.lock pins the versions this repo tests against.
+dependencies = [
+    "mcp>=2.3,<3",
+    "starlette",
+    "sqlalchemy>=2.1.10",
+    "pyjwt",
+    "httpx",
+]
+
+[dependency-groups]
+# Tests and lint only.
+dev = [
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "fastapi==0.166.0",
+    "uvicorn==0.56.0",
+    "psycopg[binary]==3.3.10",
+    "ruff==0.17.6",
+]
+
+[tool.uv]
+package = false
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
