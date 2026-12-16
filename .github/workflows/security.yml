@@ -20,8 +20,12 @@ concurrency:
   group: security-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Jobs run on the self-hosted runners on Mark's R630 (label r630, free). A pull request
+# from a fork runs on GitHub's runners instead, so an outside contributor's code never
+# runs on the server (MCheli/.github README, "Runs, permissions and cost").
 jobs:
   security:
     uses: MCheli/.github/.github/workflows/security.yml@main
     with:
       full: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+      runner: ${{ github.event.pull_request.head.repo.fork == true && 'ubuntu-slim' || 'r630' }}   # r630 = Mark's server; fork PRs on GitHub's runners
