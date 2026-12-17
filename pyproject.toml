@@ -21,10 +21,10 @@ dependencies = [
 dev = [
     "pytest==9.2.0",
     "pytest-asyncio==1.5.0",
-    "fastapi==0.166.0",
-    "uvicorn==0.56.0",
+    "fastapi==0.168.0",
+    "uvicorn==0.57.0",
     "psycopg[binary]==3.3.10",
-    "ruff==0.17.6",
+    "ruff==0.17.7",
 ]
 
 [tool.uv]
